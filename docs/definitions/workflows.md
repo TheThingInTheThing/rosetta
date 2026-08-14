@@ -10,7 +10,8 @@
 - modernization-flow
 - adhoc-flow
 - coding-agents-prompting-flow
-- self-help-flow
+- help-flow
+- self-help-flow (deprecated — use help-flow)
 - coding-flow
 - security-flow
 - requirements-authoring-flow
