@@ -118,6 +118,19 @@ describe('runHook — filePath predicates', () => {
   test('notContainsAny no match → fires', async () => {
     expect(await runWithFilePath({ extOneOf: ['.py'], notContainsAny: ['scripts/'] }, 'src/run.py')).toBe(true);
   });
+  test('notContainsAny substring-in-a-longer-segment → fires (segment-aware)', async () => {
+    // `descripts/` merely CONTAINS `scripts/` as a substring but is not a real
+    // `scripts/` segment; a raw substring match would wrongly silence this.
+    expect(await runWithFilePath({ extOneOf: ['.py'], notContainsAny: ['scripts/'] }, 'descripts/run.py')).toBe(true);
+    expect(await runWithFilePath({ extOneOf: ['.py'], notContainsAny: ['tests/'] }, 'funtests/run.py')).toBe(true);
+    expect(await runWithFilePath({ extOneOf: ['.py'], notContainsAny: ['node_modules/'] }, 'node_modules_local/run.py')).toBe(true);
+  });
+  test('notContainsAny nested segment run of segments → silent', async () => {
+    expect(await runWithFilePath({ extOneOf: ['.py'], notContainsAny: ['agents/TEMP/'] }, 'proj/agents/TEMP/scratch.py')).toBe(false);
+  });
+  test('notContainsAny nested segment only at the exact run → fires otherwise', async () => {
+    expect(await runWithFilePath({ extOneOf: ['.py'], notContainsAny: ['agents/TEMP/'] }, 'proj/agents/scratch.py')).toBe(true);
+  });
   test('notTokenSegmentAny tmp excludes agent-tmp/ → silent', async () => {
     expect(await runWithFilePath({ extOneOfCi: ['.md'], notTokenSegmentAny: ['tmp'] }, 'agent-tmp/file.md')).toBe(false);
   });

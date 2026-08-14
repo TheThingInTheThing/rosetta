@@ -36,6 +36,31 @@ const writeStderrMessage = (
   if (report.stderrMessage) stderr.write(report.stderrMessage);
 };
 
+/**
+ * Segment-aware containment check for the `notContainsAny` file-path filter.
+ *
+ * Unlike a raw substring match (which would treat `descripts/` as containing
+ * `scripts/` or `funtests/` as containing `tests/` just because the search text
+ * happens to appear inside a longer name), this only matches when the needle is
+ * a real path segment (or run of segments). A needle may be a single segment
+ * (e.g. `'scripts'`) or a nested path (e.g. `'agents/TEMP'`, without the
+ * trailing slash, so a file directly under `agents/TEMP/` matches and a file
+ * named e.g. `scariness/` does not).
+ */
+export const pathContainsSegments = (relativePath: string, needle: string): boolean => {
+  const trimmed = needle.replace(/\/+$/, '');
+  if (!trimmed) return false;
+  const needleSegs = trimmed.split('/');
+  const pathSegs = toRelative(relativePath).split('/');
+  outer: for (let i = 0; i + needleSegs.length <= pathSegs.length; i++) {
+    for (let j = 0; j < needleSegs.length; j++) {
+      if (pathSegs[i + j] !== needleSegs[j]) continue outer;
+    }
+    return true;
+  }
+  return false;
+};
+
 export const runAsCli = (def: HookDefinition, mod: NodeJS.Module): void => {
   if (require.main !== mod) return;
   let exitReport: HookExecutionReport | null = null;
@@ -152,8 +177,8 @@ const evalFilePath = (fp: FilePathPredicate, filePath: string): boolean => {
     });
     return false;
   }
-  if (fp.notContainsAny && fp.notContainsAny.some(s => p.includes(s))) {
-    const matched = fp.notContainsAny.filter((s) => p.includes(s));
+  if (fp.notContainsAny && fp.notContainsAny.some(s => pathContainsSegments(rel, s))) {
+    const matched = fp.notContainsAny.filter((s) => pathContainsSegments(rel, s));
     debugLogBranch('run-hook', 'eval-file-path-result', {
       filePath,
       result: false,
