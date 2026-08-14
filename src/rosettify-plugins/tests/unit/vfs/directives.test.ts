@@ -1,6 +1,6 @@
 // FR-ARCH-0020–0024 — tilde grammar, directive parsing, target-only/overwrite tokens
 import { describe, it, expect } from 'vitest';
-import { parseDirectives, matchesTarget } from '../../../src/vfs/directives.js';
+import { parseDirectives, matchesTarget, isValidDirective } from '../../../src/vfs/directives.js';
 
 describe('parseDirectives', () => {
   it('returns clean name unchanged when no directives', () => {
@@ -73,5 +73,46 @@ describe('matchesTarget', () => {
     // overwrite doesn't override target-only
     expect(matchesTarget(new Set(['overwrite', 'core-claude-only']), 'core-cursor')).toBe(false);
     expect(matchesTarget(new Set(['overwrite', 'core-claude-only']), 'core-claude')).toBe(true);
+  });
+});
+
+describe('parseDirectives — KNOWN_DIRECTIVES enforcement (issue #272)', () => {
+  it('accepts known static directives', () => {
+    expect(() => parseDirectives('file~overwrite.md')).not.toThrow();
+    expect(() => parseDirectives('file~target-only.md')).not.toThrow();
+  });
+
+  it('accepts any <target>-only directive', () => {
+    expect(() => parseDirectives('rule~core-claude-only.md')).not.toThrow();
+    expect(() => parseDirectives('rule~r2-only.md')).not.toThrow();
+    expect(() => parseDirectives('rule~acme-only.md')).not.toThrow();
+  });
+
+  it('rejects a typo or unknown directive token', () => {
+    expect(() => parseDirectives('file~overwrit.md')).toThrowError(/invalid directive 'overwrit'/);
+    expect(() => parseDirectives('file~frobnicate.md')).toThrowError(/invalid directive 'frobnicate'/);
+  });
+
+  it('tolerates a trailing tilde (empty final token, e.g. name~overwrite~)', () => {
+    const result = parseDirectives('file~overwrite~.md');
+    expect(result.cleanName).toBe('file.md');
+    expect(result.conditions.has('overwrite')).toBe(true);
+    expect(result.conditions.size).toBe(1);
+  });
+
+
+  it('rejects an unknown directive among otherwise-valid ones', () => {
+    expect(() => parseDirectives('file~overwrite~bogus.md')).toThrowError(/invalid directive 'bogus'/);
+  });
+});
+
+describe('isValidDirective', () => {
+  it('flags only known statics and <target>-only patterns', () => {
+    expect(isValidDirective('overwrite')).toBe(true);
+    expect(isValidDirective('target-only')).toBe(true);
+    expect(isValidDirective('core-claude-only')).toBe(true);
+    expect(isValidDirective('overwrit')).toBe(false);
+    expect(isValidDirective('bogus')).toBe(false);
+    expect(isValidDirective('bogus-ish')).toBe(false);
   });
 });
